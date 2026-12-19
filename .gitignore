@@ -8,3 +8,6 @@ actions-state.json
 update-state.json
 usage-history.json
 CLAUDE.md
+tokens.json
+tokens-cache.json
+*.tmp

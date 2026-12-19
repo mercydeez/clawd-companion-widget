@@ -29,6 +29,10 @@ $ThemeBase = [ordered]@{
 # Names - T "theme.<id>". Only what differs from classic.
 $Themes = [ordered]@{
     classic  = @{}
+    ember    = @{ bg = '#FF1C1917'; code = '#FF151210'; card = '#FF27221F'; card2 = '#FF3A2C24'
+                  textHi = '#FFFAF6F2'; text = '#FFEDE6DF'; text2 = '#FFDCD3CB'; text3 = '#FFBFB4AA'; text4 = '#FFA89C92'
+                  muted = '#FF978A80'; dim = '#FF7A6D64'; faint = '#FF5A4F48'; off = '#FF3F3732'
+                  accent = '#FFE8875F'; accent2 = '#FFF0B49A'; glow = '#D97757' }
     oled     = @{ bg = '#FF000000'; code = '#FF0A0A0A'; card = '#FF141414'; card2 = '#FF1A2133' }
     midnight = @{ bg = '#FF0F172A'; code = '#FF0B1222'; card = '#FF1E293B'; card2 = '#FF27354F'
                   textHi = '#FFF1F5F9'; text = '#FFE2E8F0'; text2 = '#FFCBD5E1'; text3 = '#FFA9B6C8'; text4 = '#FF94A3B8'
@@ -208,8 +212,20 @@ function Add-ThemeTo($window, [switch]$Pattern) {
 
 function Set-ThemePattern {
     $name = $Themes[(Get-ThemeId)].pattern
+    # A theme's glow: its colour rising faintly from the bottom-right corner.
+    $glow = $null
+    $g = [string]$Themes[(Get-ThemeId)].glow
+    if ($g) {
+        $glow = New-Object System.Windows.Media.RadialGradientBrush
+        $glow.Center = New-Object System.Windows.Point 1, 1
+        $glow.GradientOrigin = $glow.Center
+        $glow.RadiusX = 1.1; $glow.RadiusY = 0.9
+        $glow.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#40' + $g.TrimStart('#'))), 0))
+        $glow.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#00' + $g.TrimStart('#'))), 1))
+    }
     foreach ($r in $script:PatternRects) {
         if ($name) { $r.Fill = Get-PatternBrush $name; $r.Visibility = 'Visible' }
+        elseif ($glow) { $r.Fill = $glow; $r.Visibility = 'Visible' }
         else { $r.Visibility = 'Collapsed' }
     }
 }

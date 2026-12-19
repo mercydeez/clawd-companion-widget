@@ -36,6 +36,9 @@ if (Test-Path $Root) { Remove-Item $Root -Recurse -Force }
 New-Item -ItemType Directory $Root | Out-Null
 Copy-Item (Join-Path $repo 'lib'), (Join-Path $repo 'skins') $Root -Recurse
 Copy-Item (Join-Path $repo '*.xaml'), (Join-Path $repo '*.md') $Root
+# Token stats: the real tokens.json if there is one (tokens.py is never run here).
+Copy-Item (Join-Path $repo 'tokens.py') $Root -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $repo 'tokens.json') $Root -ErrorAction SilentlyContinue
 $script:Root       = $Root
 $script:ConfigPath = Join-Path $Root 'config.json'
 $script:IsAdmin    = $false
@@ -109,7 +112,7 @@ function claude { throw 'Screenshots must not call Claude Code.' }
 
 foreach ($m in @(
     'config', 'i18n', 'usage', 'version', 'account', 'sessions', 'clawd-session', 'status', 'format', 'theme', 'window',
-    'mascot', 'skins', 'hearts', 'mascot-step', 'weather', 'sky', 'scene', 'space', 'ocean', 'christmas', 'halloween', 'cyberpunk', 'advisor', 'history','reminders', 'lists', 'chat', 'tasks', 'actions', 'panel', 'panel-pages', 'panel-jobs', 'remind-popup', 'settings', 'claude-settings', 'mascot-menu', 'tray',
+    'mascot', 'skins', 'hearts', 'mascot-step', 'weather', 'sky', 'scene', 'space', 'ocean', 'christmas', 'halloween', 'cyberpunk', 'advisor', 'history', 'tokens', 'reminders', 'lists', 'chat', 'tasks', 'actions', 'panel', 'panel-pages', 'panel-jobs', 'remind-popup', 'settings', 'claude-settings', 'mascot-menu', 'tray',
     'update', 'tray-menu', 'events'
   )) {
     . (Join-Path $script:Root "lib\$m.ps1")
@@ -128,6 +131,7 @@ function Start-AdvisorScan { }
 function Start-ClawdSession { }
 function Update-ClawdSession($ss) { }
 function Start-HistoryJob([string]$kind) { }
+$script:TokTry = Get-Date
 function S([string]$name, [bool]$busy = $false) {
     return @{ name = $name; cwd = "C:\code\$name"; busy = $busy; waiting = $false }
 }
