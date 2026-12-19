@@ -1,0 +1,50 @@
+# Roadmap
+
+## Done on branch `companion`
+
+- CPU profiled, and the tool to repeat it (`tools/cpu-profile.ps1`).
+- Sprite animation engine, ten characters, character selector, dev preview tool.
+- Sky stepped slowly for sprite characters. Fullscreen pause.
+- Weather lookup by IP made opt-in.
+- Upstream extras switched off in the local `config.json` (chat, reminders, tasks, actions,
+  lists, PC tips, account line). The code is untouched; set the `show*` keys to `true` to
+  bring any of them back.
+
+## Next
+
+1. **Visual overhaul.** The spec and acceptance criteria are in [DESIGN.md](DESIGN.md). Includes
+   the heatmap states, token labels and badge fixes from the audit.
+2. **CPU to target.** 3% visible, 1% hidden. Try a lower idle frame rate, then a separate
+   small window for the character.
+3. **Companion depth.** Dialogue from local templates (no AI calls), a name for the
+   character, eyes that follow the mouse.
+4. **Forecast.** "Full in N minutes at this pace" from `usage-history.json`, threshold
+   notifications that carry no prompt or project text.
+5. **Sessions view.** Per-session rows. Focus-the-terminal only for terminal sessions, where
+   it is reliable.
+6. **Hooks, opt-in.** Claude Code Stop and Notification hooks for "turn finished". Needs an
+   edit of `~/.claude/settings.json`, so it asks first.
+7. **Analytics and achievements.** A fuller view behind the heatmap. Achievements for habits
+   (streaks, days under the limit), never for volume.
+8. **Environments.** Refine the existing `space` scene first, then add others one at a time.
+
+Not planned: autonomous permission approval, anything that bypasses provider limits, any
+backend, any telemetry.
+
+## Test plan
+
+| Check | How | State |
+|---|---|---|
+| Atlases valid, animations resolve, state machine and player behave | `tools/sprite-test.ps1` | Passes: 10 characters, 13 animations |
+| Widget starts with the sprite modules | `tools/smoke.ps1 -Cases start -MockClaude` | Passes |
+| Token stats | `python tokens.py --check` | Passed on the previous branch, not re-run here (file unchanged) |
+| Sprite draws in the hero area at the right size | window capture from a sandboxed copy | Seen: idle (Cosmo), waiting with "?" (Luna) |
+| Character selector lists all characters, marks the selected one | window capture of Settings | Seen. Clicking a card was not exercised |
+| Every animation of a character | `tools/anim-preview.ps1 -Shot` | Seen for Cosmo only |
+| Dev preview window | launch | Opens without errors. Controls not exercised |
+| CPU | `tools/cpu-profile.ps1` | Measured, over target, see [AUDIT.md](AUDIT.md) |
+| Live widget starts with the new config | started via `start-widget.vbs` | Running, no error log. Not looked at on screen |
+| Selection persists across a restart | pick in Settings, restart | Not verified by click. The key loads from `config.json` at start |
+| Fullscreen pause | run something fullscreen | Not verified |
+| Other smoke cases (update, rollback, locked, tasks) | `tools/smoke.ps1` | Not run |
+| Languages other than English | | Character strings fall back to English |

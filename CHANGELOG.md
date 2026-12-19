@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (fork: companion)
+
+- Add ten pixel characters with a sprite animation engine: loops, one-shot animations with priorities, weighted idle acts, reduced motion (`animation`: `full`, `calm`, `off`). Pick one in Settings, Look, Character; `classic` keeps the terminal Clawd and its skins.
+- Roughly halve the mascot's CPU use with a sprite character (about 6% of one core against 10 to 13%); pause animation while a fullscreen app is in front. Still above the 3% target, see `docs/AUDIT.md`.
+- Make the weather location lookup by IP address opt-in (`weatherByIp`, off by default).
+- Add `tools/cpu-profile.ps1`, `tools/sprite-test.ps1` and `tools/anim-preview.ps1`.
+- Add `docs/AUDIT.md`, `DESIGN.md`, `ENGINES.md`, `ROADMAP.md`, `PRIVACY.md`.
+
 ## 1.20.3
 
 - Show `/usage` errors in the widget and tray, and add a button to sign in to Claude Code. ([37fee4d](https://github.com/Enhed/clawd-usage-winwidget/commit/37fee4d8387d94ebb8a993b3cd7d1912077b61f3))
