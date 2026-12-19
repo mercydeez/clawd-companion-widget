@@ -194,7 +194,12 @@ function Set-OnArc($el, [double]$p, [double]$half) {
 
 function Step-Sky {
     $s = $script:Sky
-    $s.tick++
+    # Stars, clouds and fog keep time by the clock: a late step (Clawd resting, a sprite)
+    # moves them further, up to four 90 ms ticks' worth. Rain and snow move per step.
+    $now = [datetime]::Now
+    $n = $(if ($s.at) { [math]::Max(1, [math]::Min(4, [int][math]::Round(($now - $s.at).TotalMilliseconds / 90))) } else { 1 })
+    $s.at = $now
+    $s.tick += $n
     $w = $UI.Sky.ActualWidth; $h = $UI.Sky.ActualHeight
     if ($w -le 0 -or $h -le 0) { return }
 
@@ -295,9 +300,9 @@ function Step-Sky {
     for ($i = 0; $i -lt $script:Clouds.Count; $i++) {
         $c = $script:Clouds[$i]
         $want = $(if ($i -lt $s.clouds) { 1.0 } else { 0.0 })
-        $c.fade += [math]::Max(-0.03, [math]::Min(0.03, $want - $c.fade))
+        $c.fade += [math]::Max(-0.03 * $n, [math]::Min(0.03 * $n, $want - $c.fade))
         if ($c.fade -le 0) { $c.p.Visibility = 'Collapsed'; continue }
-        $c.x += $drift * $c.v
+        $c.x += $drift * $c.v * $n
         if ($c.x -gt $w) { $c.x = -$c.w; $c.fy = 0.05 + 0.3 * $script:Rnd.NextDouble() }
         $c.p.Visibility = 'Visible'
         $c.p.Opacity = 0.65 * $c.fade
@@ -308,7 +313,7 @@ function Step-Sky {
     # Fog - translucent bands, crawling slowly.
     foreach ($fg in $script:Fog) {
         if (-not $kind.fog) { $fg.r.Visibility = 'Collapsed'; continue }
-        $fg.x = ($fg.x + 0.0015) % 1.6
+        $fg.x = ($fg.x + 0.0015 * $n) % 1.6
         $fg.r.Visibility = 'Visible'
         $fg.r.Opacity = 0.14 + 0.05 * [math]::Sin($s.tick / 20.0 + $fg.fy * 10)
         [System.Windows.Controls.Canvas]::SetLeft($fg.r, ($fg.x - 0.6) * $w)

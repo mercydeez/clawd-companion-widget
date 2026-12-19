@@ -5,7 +5,7 @@
 # (space, ocean, christmas, halloween, cyberpunk) registers it in $Scenes. Stepped by the mascot's timer.
 
 $Scenes = @{}
-$script:Scene = @{ id = ''; tick = 0; broken = @{} }
+$script:Scene = @{ id = ''; tick = 0; broken = @{}; at = $null; dt = 1 }
 
 # The sky row holds the weather's canvas and the scenes' ones side by side.
 $skyGrid = New-Object System.Windows.Controls.Grid
@@ -105,7 +105,16 @@ function Sync-Scene {
 function Step-Scene {
     $id = $script:Scene.id
     if (-not $id) { return }
-    $script:Scene.tick++
+    # The scene's clock counts 90 ms steps of real time, however often it is stepped, so
+    # what is timed by it (twinkling, bobbing) keeps its pace. dt - steps since the last
+    # call, for scenes that move things by a fixed amount per step (`dt` in $Scenes):
+    # capped at 3, so a scene stepped rarely moves slowly rather than in big jumps.
+    $now = [datetime]::Now
+    $n = 1
+    if ($script:Scene.at) { $n = [math]::Max(1, [math]::Min(20, [int][math]::Round(($now - $script:Scene.at).TotalMilliseconds / 90))) }
+    $script:Scene.at = $now
+    $script:Scene.tick += $n
+    $script:Scene.dt = [math]::Min(3, $n)
     try { & $Scenes[$id].step $script:Scene.tick } catch {
         # A broken scene turns itself off; the theme's colours stay.
         $script:Scene.broken[$id] = $true

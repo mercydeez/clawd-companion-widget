@@ -171,32 +171,25 @@ $mascotTimer.add_Tick({
     }
     # An animated theme takes the sky row's place (lib\scene.ps1).
     if ($script:Scene.id) {
-        # Scenes were written for Clawd's 11 steps a second, and a step is costly: ~16 ms of
-        # script for Christmas, and snow over the whole window to redraw. A sprite character
-        # ticks at its own uneven pace, so its scene gets one step a second, with the scene's
-        # clock moved on as if none were missed: lights still twinkle in time, snow barely falls.
-        if ($script:Sp.id) {
-            $now = [datetime]::Now
-            if ($script:SceneAt) {
-                $gap = ($now - $script:SceneAt).TotalMilliseconds
-                if ($gap -lt 950) { return }
-                $script:Scene.tick += [math]::Min(20, [int]($gap / 90) - 1)
-            }
-            $script:SceneAt = $now
-        }
+        # Scenes were written for Clawd's 11 steps a second, and a step is costly: script
+        # for every snowflake, and the whole window to redraw. A scene that moves by its
+        # clock (`dt`, lib\scene.ps1) is stepped about every 180 ms under the classic Clawd
+        # (every other tick, or every tick while he is calm); under a sprite once a second.
+        $gap = $(if ($script:Sp.id) { 950 } elseif ($Scenes[$script:Scene.id].dt) { 170 } else { 0 })
+        if ($gap -and $script:Scene.at -and ([datetime]::Now - $script:Scene.at).TotalMilliseconds -lt $gap) { return }
         Step-Scene; return
     }
     if ($UI.Sky.Visibility -ne 'Visible' -or $script:Sky.broken) { return }
     # The window is transparent, so WPF draws it on the CPU, and the sky is the widest
     # thing in it that changes. Measured: stepping it with every sprite frame doubles
-    # the widget's CPU. In calm weather once every five seconds is plenty; rain and snow keep the pace.
-    if ($script:Sp.id) {
-        $k = $script:Sky.kind
-        if (-not ($k -and ($k.rain -or $k.snow -or $k.storm))) {
-            $now = [datetime]::Now
-            if ($script:SkyAt -and ($now - $script:SkyAt).TotalMilliseconds -lt 4950) { return }
-            $script:SkyAt = $now
-        }
+    # the widget's CPU. In calm weather clouds move under a pixel a step and Step-Sky keeps
+    # time by the clock, so: every 360 ms under the classic Clawd, every five seconds under
+    # a sprite. Rain and snow keep the pace.
+    $k = $script:Sky.kind
+    if (-not ($k -and ($k.rain -or $k.snow -or $k.storm))) {
+        $now = [datetime]::Now
+        if ($script:SkyAt -and ($now - $script:SkyAt).TotalMilliseconds -lt $(if ($script:Sp.id) { 4950 } else { 350 })) { return }
+        $script:SkyAt = $now
     }
     try { Step-Sky } catch {
         $script:Sky.broken = $true

@@ -15,8 +15,9 @@
 
 1. **Visual overhaul.** The spec and acceptance criteria are in [DESIGN.md](DESIGN.md). Includes
    the heatmap states, token labels and badge fixes from the audit.
-2. **CPU, the rest.** The working state (5.3%), the Settings window while open, smooth
-   snow at low cost (the scenes would need their per-step script compiled).
+2. **CPU, the rest.** The classic Clawd (8 to 10%, 12 to 13% with Christmas): compile his
+   step script as was done for the sprite player. The sprite working state (5.3%), the
+   Settings window while open, smooth snow under a sprite at low cost.
 3. **Companion depth.** Dialogue from local templates (no AI calls), a name for the
    character, eyes that follow the mouse.
 4. **Forecast.** "Full in N minutes at this pace" from `usage-history.json`, threshold
@@ -49,5 +50,7 @@ backend, any telemetry.
 | Fullscreen pause | lock screen in front | Seen: animation stops, 1.1 to 1.6% of a core. A fullscreen app was not tried |
 | Widget survives lock and unlock | 85 min locked, then unlocked | Survived once. An earlier instance had stopped with no error log; cause unknown |
 | Christmas scene draws with a sprite | window capture | Seen |
+| Christmas scene and night sky draw with the classic Clawd after the clock changes | window capture | Seen. Motion judged from code, not watched on screen |
+| Classic Clawd's calm step engages | step tally in a sandboxed copy (`CUW_PROF_EXTRA`) | 70% of idle steps at 180 ms |
 | Other smoke cases (update, rollback, locked, tasks) | `tools/smoke.ps1` | Not run |
 | Languages other than English | | Character strings fall back to English |

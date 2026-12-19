@@ -177,7 +177,9 @@ function Step-Christmas([int]$t) {
     $s = $script:Xmas
     $w = $XmasFx.ActualWidth; $h = $XmasFx.ActualHeight
     if ($w -le 0 -or $h -le 0) { return }
-    if ($w -ne $s.w) { $s.w = $w; Set-XmasGarland $w }
+    if ($w -ne $s.w) { $s.w = $w; Set-XmasGarland $w; $s.lit = -1 }
+    $dt = [double]$script:Scene.dt
+    $cv = [System.Windows.Controls.Canvas]   # not Set-At: a call per flake is most of the cost
 
     foreach ($f in $script:XmasFlakes) {
         if ($f.y -gt $h + 4 -or $f.y -lt -50) {
@@ -186,26 +188,31 @@ function Step-Christmas([int]$t) {
             $f.v = 0.25 + 0.5 * $script:Rnd.NextDouble()
             $f.amp = 1 + 3 * $script:Rnd.NextDouble(); $f.ph = $script:Rnd.NextDouble() * 6.28
         }
-        $f.y += $f.v
-        Set-At $f.e ($f.x + $f.amp * [math]::Sin($t / 15.0 + $f.ph)) $f.y
+        $f.y += $f.v * $dt
+        $cv::SetLeft($f.e, $f.x + $f.amp * [math]::Sin($t / 15.0 + $f.ph))
+        $cv::SetTop($f.e, $f.y)
     }
     # Bulbs: one colour after another lights up brightly while the rest glow dimly.
     $lit = [int][math]::Floor($t / 8) % 4
+    if ($lit -ne $s.lit) { $s.lit = $lit
     foreach ($b in $script:Bulbs) {
         if ($b.dot.Visibility -ne 'Visible') { continue }
         $on = ($b.k -eq $lit)
         $b.dot.Opacity = $(if ($on) { 1 } else { 0.55 })
         $b.glow.Opacity = $(if ($on) { 0.9 } else { 0.25 })
-    }
+    } }
 
     # The sky row.
     $sw = $UI.Sky.ActualWidth; $sh = $UI.Sky.ActualHeight
     if ($UI.Sky.Visibility -ne 'Visible' -or $sw -le 0) { return }
-    $floor = $sh - 3 * $XmasPx
-    Set-At $XmasDrift 0 ($floor - 2 * $XmasPx)
-    Set-At $XmasHouse ([math]::Round($sw * 0.24)) ($floor - 11 * $XmasPx)
-    Set-At $XmasSnowman ([math]::Round($sw * 0.41)) ($floor - 13 * $XmasPx)
-    Set-At $XmasTree ([math]::Round($sw * 0.56)) ($floor - 16 * $XmasPx)
+    if ("$sw|$sh" -ne $s.row) {
+        $s.row = "$sw|$sh"
+        $floor = $sh - 3 * $XmasPx
+        Set-At $XmasDrift 0 ($floor - 2 * $XmasPx)
+        Set-At $XmasHouse ([math]::Round($sw * 0.24)) ($floor - 11 * $XmasPx)
+        Set-At $XmasSnowman ([math]::Round($sw * 0.41)) ($floor - 13 * $XmasPx)
+        Set-At $XmasTree ([math]::Round($sw * 0.56)) ($floor - 16 * $XmasPx)
+    }
 
     # The window flickers like a fire inside; smoke puffs rise from the chimney and fade.
     $fl = 0.75 + 0.15 * [math]::Sin($t / 3.0) + 0.1 * [math]::Sin($t / 1.7)
@@ -225,10 +232,10 @@ function Step-Christmas([int]$t) {
 
     # The sleigh: after a while away, across the sky from the left, bobbing.
     if ($null -eq $s.sleigh) {
-        $s.wait--
+        $s.wait -= $dt
         if ($s.wait -le 0) { $s.sleigh = -$SleighW; $XmasSleigh.Visibility = 'Visible' }
     } else {
-        $s.sleigh += 0.7
+        $s.sleigh += 0.7 * $dt
         if ($s.sleigh -gt $sw) {
             $s.sleigh = $null; $s.wait = 400 + $script:Rnd.Next(600)
             $XmasSleigh.Visibility = 'Collapsed'
@@ -241,5 +248,5 @@ function Step-Christmas([int]$t) {
     }
 }
 
-$Scenes.christmas = @{ back = $XmasFx; sky = $XmasSky; step = ${function:Step-Christmas} }
+$Scenes.christmas = @{ back = $XmasFx; sky = $XmasSky; step = ${function:Step-Christmas}; dt = $true }
 Sync-Scene

@@ -20,6 +20,7 @@ public static class WinShot {
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("kernel32.dll")] public static extern bool QueryProcessCycleTime(IntPtr h, out ulong c);
     public struct R { public int L, T, Rt, B; }
     public static bool Save(uint pid, string path) {
         IntPtr best = IntPtr.Zero; int area = 0; R br = new R();
@@ -55,6 +56,7 @@ $all = [ordered]@{
     'sprite-wait'  = @{ character = 'luna';    _mood = 'wait' }
     'settings'     = @{ character = 'mochi';   _mood = 'idle'; _settings = $true }
     'card-idle'    = @{ character = 'cosmo';   _mood = 'idle'; softwareRender = $false }   # drawn on the video card
+    'classic-xmas' = @{ character = 'classic'; _mood = 'idle'; theme = 'christmas' }
     'sprite-xmas'  = @{ character = 'cosmo';   _mood = 'idle'; theme = 'christmas' }
     'hidden'       = @{ character = 'cosmo';   _mood = 'idle'; _hide = $true }
 }
@@ -105,9 +107,9 @@ $script:ProfTimer.Interval = [TimeSpan]::FromSeconds(20)
 $script:FT = @{}
 foreach ($f in 'Update-Widget', 'Sync-Config', 'Collect-UsageProbe', 'Get-Limits', 'Get-Sessions', 'Update-ClawdSession', 'Set-Skin', 'Set-Theme',
                'Sync-Mascot', 'Update-Advisor', 'Update-Tasks', 'Update-Actions', 'Update-RemoteFeed', 'Update-Badge', 'Update-Settings',
-               'Update-History', 'Update-Tokens', 'Update-Sprite', 'Set-TrayIcon', 'Set-Period', 'Step-Sprite', 'Update-SpriteMind', 'Step-Sky', 'Step-SpritePreviews', 'Step-Mascot', 'Step-Hearts', 'Step-Scene') {
+               'Update-History', 'Update-Tokens', 'Update-Sprite', 'Set-TrayIcon', 'Set-Period', 'Step-Sprite', 'Update-SpriteMind', 'Step-Sky', 'Step-SpritePreviews', 'Step-Mascot', 'Step-Hearts', 'Step-Scene', 'Step-Christmas', 'Get-MascotGeo', 'Get-Halves', 'Get-MouseLook', 'Step-MascotAct') {
     $cmd = Get-Command $f -CommandType Function -ErrorAction SilentlyContinue
-    if (-not $cmd) { continue }
+    if (-not $cmd -or (Test-Path "function:${f}__o")) { continue }   # wrapped twice would call itself
     Set-Item "function:script:${f}__o" $cmd.ScriptBlock
     Set-Item "function:script:$f" ([scriptblock]::Create("`$sw = [Diagnostics.Stopwatch]::StartNew(); try { ${f}__o @args } finally { `$script:FT['$f'] += `$sw.Elapsed.TotalMilliseconds }"))
 }
@@ -117,6 +119,8 @@ $script:ProfTimer.add_Tick({
     "20 s: $([DispProf]::Take())`n          refresh ms: $fn" | Out-File (Join-Path $script:Root 'prof.txt') -Append
 })
 $script:ProfTimer.Start()
+# More probes of your own: a script named by CUW_PROF_EXTRA runs here, inside each copy.
+if ($env:CUW_PROF_EXTRA) { . $env:CUW_PROF_EXTRA }
 '@ | Out-File (Join-Path $root 'prof-hook.ps1') -Encoding utf8
     $env:CUW_READY_FILE = Join-Path $root 'ready.txt'
     $p = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-NonInteractive',
@@ -126,10 +130,12 @@ $script:ProfTimer.Start()
         "{0,-13} did not start: {1}" -f $name, (Get-Content (Join-Path $root 'widget-error.log') -Tail 2 -ErrorAction SilentlyContinue)
     } else {
         Start-Sleep 12   # first /usage answer, first paint
-        $p.Refresh(); $c1 = $p.TotalProcessorTime.TotalMilliseconds
+        # Cycles as well as time: at low load the CPU clocks down, so the same work takes
+        # longer and "% of a core" understates a cut. Cycles count the work itself.
+        $p.Refresh(); $c1 = $p.TotalProcessorTime.TotalMilliseconds; $y1 = [uint64]0; [void][WinShot]::QueryProcessCycleTime($p.Handle, [ref]$y1)
         $th1 = @{}; foreach ($x in $p.Threads) { try { $th1[$x.Id] = $x.TotalProcessorTime.TotalMilliseconds } catch {} }
         Start-Sleep $Seconds
-        $p.Refresh(); $c2 = $p.TotalProcessorTime.TotalMilliseconds
+        $p.Refresh(); $c2 = $p.TotalProcessorTime.TotalMilliseconds; $y2 = [uint64]0; [void][WinShot]::QueryProcessCycleTime($p.Handle, [ref]$y2)
         # Which threads: "ui" is the one that runs the script and layout (the oldest), the rest is WPF's renderer, GC...
         $ui = 0; $tf = Join-Path $root 'tier.txt'; if ((Test-Path $tf) -and (Get-Content $tf -Raw) -match 'ui=(\d+)') { $ui = [int]$Matches[1] }
         $threads = @(foreach ($x in $p.Threads) { try { [pscustomobject]@{ id = $x.Id; ms = $x.TotalProcessorTime.TotalMilliseconds - [double]$th1[$x.Id] } } catch {} }) |
@@ -141,7 +147,7 @@ $script:ProfTimer.Start()
         $threads = $threads | Select-Object -First 4
         $split = "threads now $($alive.Count), born $born, gone $gone, living sum $('{0:0.0}' -f ($sum / ($Seconds * 10)))%: " + ($threads | ForEach-Object { "{0} {1:0.0}%" -f $(if ($_.id -eq $ui) { 'ui' } else { "t$($_.id)" }), ($_.ms / ($Seconds * 10)) }) -join ', '
         if (Get-Process LogonUI -ErrorAction SilentlyContinue) { "          screen locked: the widget pauses its animation, this is the paused cost" }
-        "{0,-13} {1,5:0.0}% of one core   {2} MB   ({3})" -f $name, (($c2 - $c1) / ($Seconds * 10)), [math]::Round($p.WorkingSet64 / 1MB), $split
+        "{0,-13} {1,5:0.0}% of one core   {4,4:0} Mcycles/s   {2} MB   ({3})" -f $name, (($c2 - $c1) / ($Seconds * 10)), [math]::Round($p.WorkingSet64 / 1MB), $split, (($y2 - $y1) / 1e6 / $Seconds)
         if (Test-Path (Join-Path $root 'prof.txt')) { "          ui thread, $((Get-Content (Join-Path $root 'prof.txt') -Tail 2) -join "`n")" }
         if (Test-Path (Join-Path $root 'tier.txt')) { "          render $(Get-Content (Join-Path $root 'tier.txt'))" }
         if ($ShotDir) { if (-not [WinShot]::Save([uint32]$p.Id, (Join-Path $ShotDir "$name.png"))) { "          no visible window to capture" } }

@@ -32,8 +32,10 @@ function Step-MascotDemo {
 
 function Step-Mascot {
     $m = $script:Mz
-    $m.tick++
-    $span = [math]::Max(0, $UI.MascotArea.ActualWidth - $MascotW)
+    # Beats in this step: 2 while he is calm (see the end), so the timer can run half as often.
+    $n = $(if ($m.n -eq 2) { 2 } else { 1 })
+    $m.tick += $n
+    $span =[math]::Max(0, $UI.MascotArea.ActualWidth - $MascotW)
     if ($m.x -lt 0)     { $m.x = $span / 2 }
     if ($m.x -gt $span) { $m.x = $span }
     # The area may have narrowed since the target was picked - otherwise he walks into the wall forever.
@@ -115,11 +117,11 @@ function Step-Mascot {
                     # Runs from edge to edge.
                     if ($null -eq $m.target) { $m.target = $(if ($m.dir -gt 0) { $span } else { 0.0 }) }
                 } else {
-                    $speed = 0.6 * $tier.speed
+                    $speed = 0.6 * $tier.speed * $n
                     if ($null -eq $m.target) {
-                        if ($script:Rnd.Next(70) -eq 0)     { $m.target = $script:Rnd.NextDouble() * $span }
-                        elseif ($script:Rnd.Next(45) -eq 0) { $m.look = $script:Rnd.Next(-1, 2) }
-                        elseif ($script:Rnd.Next(400) -eq 0) {
+                        if ($script:Rnd.Next(70 / $n) -eq 0)     { $m.target = $script:Rnd.NextDouble() * $span }
+                        elseif ($script:Rnd.Next(45 / $n) -eq 0) { $m.look = $script:Rnd.Next(-1, 2) }
+                        elseif ($script:Rnd.Next(400 / $n) -eq 0) {
                             Start-MascotAct (@('wave', 'stretch', 'look')[$script:Rnd.Next(3)])
                         }
                     }
@@ -142,15 +144,16 @@ function Step-Mascot {
                     $step = $(if ($mood -eq 'work') { 2 } else { 3 })
                     if ($tier.speed -lt 0.8) { $step++ }
                     if ($tier.speed -lt 0.5) { $step++ }
+                    if ($n -eq 2) { $step = 2 * [math]::Ceiling($step / 2) }   # even, or the feet stutter
                     $f.feet = $(if ([math]::Floor($m.tick / $step) % 2) { 'left' } else { 'right' })
                     if ($mood -eq 'work') {
                         if ($f.feet -eq 'left' -and $perky) { $f.lift = 1 }
                         $dust = $true
                         if ($perky -and $script:Rnd.Next(150) -eq 0) { Start-MascotAct 'jump' }
-                    } elseif ($perky -and $m.noteT -lt 0 -and $script:Rnd.Next(80) -eq 0) {
+                    } elseif ($perky -and $m.noteT -lt 0 -and $script:Rnd.Next(80 / $n) -eq 0) {
                         $m.noteT = 0   # whistles while walking
                     }
-                    if ($tier.stumble -and $script:Rnd.Next($tier.stumble) -eq 0) { Start-MascotAct 'stumble' }
+                    if ($tier.stumble -and $script:Rnd.Next($tier.stumble / $n) -eq 0) { Start-MascotAct 'stumble' }
                 } elseif ($m.crit -or $m.forceCrit) {
                     # Limit running out - eyes dart nervously.
                     $m.look = $(if ([math]::Floor($m.tick / 5) % 2) { -1 } else { 1 })
@@ -163,8 +166,8 @@ function Step-Mascot {
                 if ($mood -eq 'work') { $f.eyes = 'focus' }
                 # Full of energy - jumps for joy; tired - yawns.
                 if (-not $m.act) {
-                    if ($tier.hop -and $script:Rnd.Next($tier.hop) -eq 0)   { Start-MascotAct 'jump' }
-                    if ($tier.yawn -and $script:Rnd.Next($tier.yawn) -eq 0) { Start-MascotAct 'yawn' }
+                    if ($tier.hop -and $script:Rnd.Next($tier.hop / $n) -eq 0)   { Start-MascotAct 'jump' }
+                    if ($tier.yawn -and $script:Rnd.Next($tier.yawn / $n) -eq 0) { Start-MascotAct 'yawn' }
                 }
             }
         }
@@ -184,7 +187,7 @@ function Step-Mascot {
 
     if ($canBlink -and $f.eyes -eq 'open' -and $m.tick -ge $m.blinkAt) {
         $f.eyes = 'blink'
-        if ($m.tick -ge $m.blinkAt + 1) { $m.blinkAt = $m.tick + $script:Rnd.Next(25, 70) }
+        if ($m.tick -ge $m.blinkAt + 2 - $n) { $m.blinkAt = $m.tick + $script:Rnd.Next(25, 70) }
     }
 
     $geo = Get-MascotGeo $f
@@ -196,8 +199,17 @@ function Step-Mascot {
         $UI.MascotSand.Data = $geo.sand
         for ($i = 0; $i -lt $script:SkinPaths.Count; $i++) { $script:SkinPaths[$i].Data = $geo.acc[$i] }
     }
+    # Calm: idle, standing or strolling, nothing else in motion. Then he steps every 180 ms,
+    # two beats at a time (each step is ~5 ms of script, the widget's main CPU cost).
+    $k = $script:Sky.kind
+    $calm = $mood -eq 'idle' -and -not $m.act -and -not $bubble -and $m.noteT -lt 0 -and $m.confT -lt 0 -and
+            $m.loveT -lt 0 -and $m.lostT -lt 0 -and $m.demo -lt 0 -and $m.drainT -lt 0 -and -not $tier.stagger -and
+            -not ($m.crit -or $m.forceCrit -or $tier.sweat) -and
+            $(if ($script:Scene.id) { [bool]$Scenes[$script:Scene.id].dt }
+              else { -not ($UI.Sky.Visibility -eq 'Visible' -and $k -and ($k.rain -or $k.snow -or $k.storm)) })
+    $m.n = $(if ($calm) { 2 } else { 1 })
     # Claude Code animations run at its pace - 60 ms per frame, everything else 90 ms.
-    $ms = $(if ($m.act -and $ClawdSeqs.Contains($m.act)) { $ClawdFrameMs } else { 90 })
+    $ms = $(if ($m.act -and $ClawdSeqs.Contains($m.act)) { $ClawdFrameMs } else { 90 * $m.n })
     if ($mascotTimer.Interval.TotalMilliseconds -ne $ms) { $mascotTimer.Interval = [TimeSpan]::FromMilliseconds($ms) }
     # Barely alive - sways.
     $rx = $m.x

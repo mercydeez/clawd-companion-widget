@@ -78,12 +78,17 @@ function Step-Hearts {
         $m.halves = $null
         return
     }
-    $UI.Hearts.Visibility = 'Visible'
-    $tip = T "health.$halves"
-    if ($null -ne $m.pct -and $null -eq $m.forceHearts) {
-        $tip = (T $(if ($m.limit -eq 'week') { 'hearts.leftWeek' } else { 'hearts.left' })) -f $tip, (100 - $m.pct)
+    if ($UI.Hearts.Visibility -ne 'Visible') { $UI.Hearts.Visibility = 'Visible' }
+    # Called on every animation frame: the tooltip is built only when what it says changes.
+    $tipKey = "$halves|$($m.pct)|$($m.limit)|$($m.forceHearts)|$($script:Cfg.language)"
+    if ($tipKey -ne $m.tipKey) {
+        $m.tipKey = $tipKey
+        $tip = T "health.$halves"
+        if ($null -ne $m.pct -and $null -eq $m.forceHearts) {
+            $tip = (T $(if ($m.limit -eq 'week') { 'hearts.leftWeek' } else { 'hearts.left' })) -f $tip, (100 - $m.pct)
+        }
+        $UI.Hearts.ToolTip = $tip
     }
-    if ($UI.Hearts.ToolTip -ne $tip) { $UI.Hearts.ToolTip = $tip }
 
     # Lost a heart - the lost part blinks for a couple of seconds.
     if ($null -ne $m.halves -and $halves -lt $m.halves) { $m.lostT = 0; $m.lostFrom = $m.halves }
@@ -109,8 +114,11 @@ function Step-Hearts {
         $p = $m.tick % 12
         if ($p -eq 0) { $beat = 1.3 } elseif ($p -eq 1) { $beat = 1.15 }
     }
-    foreach ($hu in $script:HeartUi) {
-        $hu.cell.RenderTransform.ScaleX = $beat
-        $hu.cell.RenderTransform.ScaleY = $beat
+    if ($beat -ne $m.beat) {
+        $m.beat = $beat
+        foreach ($hu in $script:HeartUi) {
+            $hu.cell.RenderTransform.ScaleX = $beat
+            $hu.cell.RenderTransform.ScaleY = $beat
+        }
     }
 }

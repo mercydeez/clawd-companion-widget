@@ -56,7 +56,9 @@ probe and other background work land in some samples and not others).
 | Case | Before | Now |
 |---|---|---|
 | Live widget as first found, extras on (33 min average) | 29, with spikes of 30 to 91 | |
-| Classic Clawd, idle | 10 to 20 | 14.6 |
+| Classic Clawd, idle | 10 to 20, then 14.6 | 8.0 to 9.7 (back to back: 14.6 and 429 Mcycles/s before, 8.5 and 242 now) |
+| Classic Clawd, Christmas theme | 28.3 | 11.9 to 12.9 |
+| Live widget, classic Clawd and Christmas, extras off | 36.5 | 15.6 before the calm step, see below |
 | Sprite character, idle | | 2.4 to 2.6 |
 | Sprite character, asleep | | 3.2 |
 | Sprite character, working | | 5.3 |
@@ -85,20 +87,38 @@ What the cost was, in the order it was found:
    CPU is cheaper than on the video card, which has to be read back every frame, and takes
    about 90 MB less memory (`softwareRender`, on by default). Themes with an animated scene
    are the opposite, so they stay on the video card.
-5. **Animated scenes.** A Christmas scene step is about 16 ms of script plus a full-window
-   redraw. With a sprite character a scene now gets one step a second.
+5. **Animated scenes.** A Christmas scene step was about 16 ms of script plus a full-window
+   redraw, 11 times a second. It now keeps time by the clock (`dt` in `lib/scene.ps1`), so it
+   steps about every 180 ms without slowing the snow, and touches the garland and the static
+   scenery only when they change. With a sprite character a scene gets one step a second.
 6. **Hidden.** In the tray the refresh runs every 30 s.
+7. **The classic Clawd.** Each of his steps is 3 to 5 ms of script, 11 a second. While he is
+   idle with nothing else moving (no act, bubble, whistle, sweat, hearts blinking, rain or
+   snow in the sky, or a scene without a clock) he steps every 180 ms and moves two beats at
+   a time: same speed, same odds of starting a walk or an act. That is about 70% of his
+   steps when idle. The calm sky steps every 360 ms. The hearts rebuild their tooltip only
+   when its text changes.
 
 Tried and dropped: an opaque window (no gain), compiling the frame loop (no gain by itself,
 kept because it is simpler), one atlas texture instead of a bitmap per frame (no gain, kept).
 
-Trade-offs made: with a sprite character, snow in the Christmas theme barely falls, and other
-animated scenes move in one-second steps. The classic Clawd is unchanged and still costs
-about 15% of a core; its drawing code was not touched beyond the shadow.
+"% of one core" is time, and this laptop clocks its CPU down at low load, so the same work
+takes longer when there is less of it: the classic Clawd's 44% cut in cycles shows as 42%
+in time, and runs of the same code differ by up to two points. `tools/cpu-profile.ps1` now
+prints both.
+
+Trade-offs made: with a sprite character, snow in the Christmas theme falls at about a third
+of its speed, and other animated scenes move in one-second steps. The classic Clawd's walk
+takes slightly slower steps while he strolls (360 ms a foot instead of 270), and stars
+twinkle in 360 ms steps.
+
+Still above target: the classic Clawd (8 to 10%) and Classic with Christmas (12 to 13%).
+What is left is his step script itself; going lower means compiling it, as was done for
+the sprite player, or a sprite character (2.5%).
 
 Not measured: the Settings window after these changes (it was 10 to 12% while open, and
-still has its own shadow), animated themes other than Christmas, and the live widget over
-a long visible period.
+still has its own shadow), animated themes other than Christmas, the classic Clawd while
+working or asleep, and the live widget over a long visible period.
 
 ## The artwork
 

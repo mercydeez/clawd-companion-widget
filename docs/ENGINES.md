@@ -89,11 +89,22 @@ Clawd, and the skin picker shows only for it. Previews animate only while Settin
 - No mouse-following eyes, no confetti, sweat or dust in sprite mode.
 - No detection of the widget being fully covered by another window. Only hidden and fullscreen.
 - Character names and blurbs are English only.
-- With a sprite character an animated scene steps once a second, so snow barely falls.
+- With a sprite character an animated scene steps once a second, so snow falls slowly.
 - The working state is above the CPU target, see [AUDIT.md](AUDIT.md).
 
 ## Scenes and sky
 
-Unchanged from upstream (`lib/scene.ps1`, `lib/sky.ps1`): space, ocean, christmas, halloween,
-cyberpunk, and a day and night sky. Two changes: with a sprite character the sky steps every
-five seconds in calm weather, and an animated scene steps once a second. New environments are a later phase, see [ROADMAP.md](ROADMAP.md).
+From upstream (`lib/scene.ps1`, `lib/sky.ps1`): space, ocean, christmas, halloween,
+cyberpunk, and a day and night sky. Changes, all for CPU:
+
+- The sky's stars, clouds and fog keep time by the clock. In calm weather the sky steps every
+  360 ms under the classic Clawd and every five seconds under a sprite; rain and snow keep
+  the mascot's pace.
+- A scene that sets `dt = $true` (Christmas so far) moves by the clock too, through
+  `$script:Scene.dt`, at most three beats a step. It is stepped about every 180 ms under the
+  classic Clawd and once a second under a sprite. Scenes without `dt` still step with every
+  tick of the classic Clawd.
+- The classic Clawd steps every 180 ms, two beats at a time, while he is idle and nothing
+  else moves (`$script:Mz.n`, `lib/mascot-step.ps1`). Anything else puts him back on 90 ms.
+
+New environments are a later phase, see [ROADMAP.md](ROADMAP.md).
