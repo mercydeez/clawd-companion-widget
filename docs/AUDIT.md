@@ -56,9 +56,9 @@ probe and other background work land in some samples and not others).
 | Case | Before | Now |
 |---|---|---|
 | Live widget as first found, extras on (33 min average) | 29, with spikes of 30 to 91 | |
-| Classic Clawd, idle | 10 to 20, then 14.6 | 8.0 to 9.7 (back to back: 14.6 and 429 Mcycles/s before, 8.5 and 242 now) |
-| Classic Clawd, Christmas theme | 28.3 | 11.9 to 12.9 |
-| Live widget, classic Clawd and Christmas, extras off | 36.5 | 15.6 before the calm step, see below |
+| Classic Clawd, idle | 10 to 20, then 14.6 | 8.0 to 11.4 (back to back: 14.6 and 429 Mcycles/s before, 8.5 and 242 now; a later run 11.4 and 336) |
+| Classic Clawd, Christmas theme | 26.4 to 28.6 (790 to 877 Mcycles/s) | 10.6 to 12.9 (322 to 379 Mcycles/s), measured back to back |
+| Live widget, classic Clawd and Christmas, extras off | 36.5 | 14.0 (417 Mcycles/s, 263 MB, one 60 s sample) |
 | Sprite character, idle | | 2.4 to 2.6 |
 | Sprite character, asleep | | 3.2 |
 | Sprite character, working | | 5.3 |
@@ -112,9 +112,12 @@ of its speed, and other animated scenes move in one-second steps. The classic Cl
 takes slightly slower steps while he strolls (360 ms a foot instead of 270), and stars
 twinkle in 360 ms steps.
 
-Still above target: the classic Clawd (8 to 10%) and Classic with Christmas (12 to 13%).
-What is left is his step script itself; going lower means compiling it, as was done for
-the sprite player, or a sprite character (2.5%).
+Still above target: the classic Clawd (8 to 11%) and Classic with Christmas (11 to 13%).
+Where the rest goes, with Christmas (one 20 s window): his and the scene's step scripts 6.2%
+of a core (Step-Mascot 3.0, Step-Scene 1.8, refresh and hearts 1.1), layout 0.7%, drawing
+on the render thread 3.3%, other threads 1.7%. Compiling the step scripts, as was done for
+the sprite player, would remove most of the 6.2% but none of the drawing: an estimated 5 to
+6%, still above target. Not tried. A sprite character is 2.5%, 3.2 to 4.6% with Christmas.
 
 Not measured: the Settings window after these changes (it was 10 to 12% while open, and
 still has its own shadow), animated themes other than Christmas, the classic Clawd while

@@ -15,8 +15,9 @@
 
 1. **Visual overhaul.** The spec and acceptance criteria are in [DESIGN.md](DESIGN.md). Includes
    the heatmap states, token labels and badge fixes from the audit.
-2. **CPU, the rest.** The classic Clawd (8 to 10%, 12 to 13% with Christmas): compile his
-   step script as was done for the sprite player. The sprite working state (5.3%), the
+2. **CPU, the rest.** The classic Clawd (8 to 11%, 11 to 13% with Christmas): compiling his
+   and the scene's step scripts would roughly halve it (estimate: 5 to 6%) but not reach 3%,
+   since a third of the rest is drawing. About 1,000 lines to port. The sprite working state (5.3%), the
    Settings window while open, smooth snow under a sprite at low cost.
 3. **Companion depth.** Dialogue from local templates (no AI calls), a name for the
    character, eyes that follow the mouse.
