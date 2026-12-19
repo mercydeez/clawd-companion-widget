@@ -158,7 +158,10 @@ Update-SkyTip
 $mascotTimer = New-Object System.Windows.Threading.DispatcherTimer
 $mascotTimer.Interval = [TimeSpan]::FromMilliseconds(90)
 $mascotTimer.add_Tick({
-    try { Step-Mascot } catch {
+    try {
+        if ($script:Sp.id) { Step-Sprite } else { Step-Mascot }
+        Step-SpritePreviews
+    } catch {
         $mascotTimer.Stop()
         $script:Mz.broken = $true
         try {
@@ -169,6 +172,17 @@ $mascotTimer.add_Tick({
     # An animated theme takes the sky row's place (lib\scene.ps1).
     if ($script:Scene.id) { Step-Scene; return }
     if ($UI.Sky.Visibility -ne 'Visible' -or $script:Sky.broken) { return }
+    # The window is transparent, so WPF draws it on the CPU, and the sky is the widest
+    # thing in it that changes. Measured: stepping it with every sprite frame doubles
+    # the widget's CPU. In calm weather once every two seconds is plenty; rain and snow keep the pace.
+    if ($script:Sp.id) {
+        $k = $script:Sky.kind
+        if (-not ($k -and ($k.rain -or $k.snow -or $k.storm))) {
+            $now = [datetime]::Now
+            if ($script:SkyAt -and ($now - $script:SkyAt).TotalMilliseconds -lt 1950) { return }
+            $script:SkyAt = $now
+        }
+    }
     try { Step-Sky } catch {
         $script:Sky.broken = $true
         $UI.Sky.Visibility = 'Collapsed'
@@ -185,7 +199,7 @@ function Sync-Mascot {
     if (-not $show) { $UI.Hearts.Visibility = 'Collapsed'; $script:Mz.halves = $null }
     $sky = $show -and [bool]$script:Cfg.showSky -and -not $script:Sky.broken
     $UI.Sky.Visibility = $(if ($sky) { 'Visible' } else { 'Collapsed' })
-    $run = $show -and $win.IsVisible -and -not $script:Mz.broken
+    $run = $show -and $win.IsVisible -and -not $script:Mz.broken -and -not $script:Sp.paused
     if ($run -and -not $mascotTimer.IsEnabled)     { $mascotTimer.Start() }
     elseif (-not $run -and $mascotTimer.IsEnabled) { $mascotTimer.Stop() }
 }

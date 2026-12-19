@@ -363,6 +363,8 @@ $script:Mz  = @{
 }
 
 function Start-MascotAct([string]$name) {
+    # A sprite character is on stage (lib\sprite-ui.ps1): it has animations of its own.
+    if ($script:Sp -and $script:Sp.id) { Start-SpriteAct $name; return }
     $script:Mz.act  = $name
     $script:Mz.actT = 0
     if ($name -eq 'celebrate') { Start-Confetti }

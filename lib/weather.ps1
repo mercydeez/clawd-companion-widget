@@ -69,6 +69,8 @@ function Start-WeatherProbe {
     $place = Get-WeatherPlace
     if (-not $place) {
         # No coordinates - first find the location by IP, ask for weather next tick.
+        # Only if allowed: the lookup shows your IP address to ipwho.is. Without it the sky keeps the time of day, no weather.
+        if (-not $script:Cfg.weatherByIp) { return }
         if (([datetime]::Now - $script:GeoTry).TotalMinutes -lt 10) { return }
         $script:GeoTry = Get-Date
         try { $script:GeoTask = (New-WebClient).DownloadStringTaskAsync("https://ipwho.is/?lang=$(Get-Lang)") }

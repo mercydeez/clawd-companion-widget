@@ -260,6 +260,9 @@ function Add-SetLookPage($p) {
     foreach ($id in @('auto') + @($Themes.Keys)) { [void]$wrap.Children.Add((New-ThemeChip $id)) }
     [void]$p.Children.Add($wrap)
 
+    Add-SpriteCards $p
+    # Skins are drawn for the glyph Clawd only.
+    if (Get-SpriteId) { return }
     [void]$p.Children.Add((New-SetHeader (T 'set.skin')))
     # Drawn anew: a skin file may have changed since its last preview.
     $script:MascotGeo = @{}

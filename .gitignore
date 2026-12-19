@@ -11,3 +11,4 @@ CLAUDE.md
 tokens.json
 tokens-cache.json
 *.tmp
+.prof/

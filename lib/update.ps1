@@ -324,6 +324,7 @@ function Update-Widget {
     else                       { $UI.StatsPanel.Visibility = 'Collapsed' }
     Update-History
     Update-Tokens
+    Update-Sprite
 
     $hasUpdate = Test-UpdateAvailable
     # Recreate the tooltip only when its content changes: replacing ToolTip every tick
