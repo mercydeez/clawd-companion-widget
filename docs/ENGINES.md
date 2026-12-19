@@ -53,10 +53,14 @@ pause), **exhausted** (first sleep frame, dimmed), **offline** (first idle frame
 
 ### Timing and cost
 
-One shared timer, the existing `$mascotTimer`. Its interval is the current frame's duration
-(95 to 230 ms), so 4 to 10 ticks a second. A tick is one call into compiled code. The mood is
-re-read every 400 ms. The timer stops when the window is hidden, the mascot is off, or a
-fullscreen app is in front (checked every 10 s refresh).
+One shared timer, the existing `$mascotTimer`. Its interval is the time until the picture
+next changes: a pose held over several frames is one tick. That is 1 to 2 ticks a second idle
+or asleep, about 5 while working, 10 while walking. A tick is one call into compiled code.
+The mood is re-read at most every 400 ms. The timer stops when the window is hidden, the mascot
+is off, or a fullscreen app or the lock screen is in front (checked every 10 s refresh).
+
+The character is a rectangle painted with a brush whose window moves over the whole atlas,
+so the atlas stays one texture.
 
 `animation` in `config.json`: `full` (default), `calm` (no strolls or random acts), `off` (one
 still frame, one tick a second).
@@ -85,10 +89,11 @@ Clawd, and the skin picker shows only for it. Previews animate only while Settin
 - No mouse-following eyes, no confetti, sweat or dust in sprite mode.
 - No detection of the widget being fully covered by another window. Only hidden and fullscreen.
 - Character names and blurbs are English only.
-- CPU is above the target, see [AUDIT.md](AUDIT.md).
+- With a sprite character an animated scene steps once a second, so snow barely falls.
+- The working state is above the CPU target, see [AUDIT.md](AUDIT.md).
 
 ## Scenes and sky
 
 Unchanged from upstream (`lib/scene.ps1`, `lib/sky.ps1`): space, ocean, christmas, halloween,
-cyberpunk, and a day and night sky. The one change: with a sprite character the sky steps every
-two seconds in calm weather. New environments are a later phase, see [ROADMAP.md](ROADMAP.md).
+cyberpunk, and a day and night sky. Two changes: with a sprite character the sky steps every
+five seconds in calm weather, and an animated scene steps once a second. New environments are a later phase, see [ROADMAP.md](ROADMAP.md).

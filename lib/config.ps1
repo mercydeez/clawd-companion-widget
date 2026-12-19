@@ -10,6 +10,7 @@ $DefaultConfig = [ordered]@{
     critPercent            = 85
     opacity                = 1.0
     topmost                = $false # keep the window above all others
+    softwareRender         = $true  # draw the window on the CPU, not the video card (themes with an animated scene always use the card)
     trayResetClock         = $false # tray tooltip: resets as clock times (03:20, tmrw 01:00) instead of a countdown
     mainLimit              = 'session' # the big number, the tray icon and Clawd's health: session (5 hours) or week
     showStats              = $true  # "last 24h" / "last 7 days" blocks in details

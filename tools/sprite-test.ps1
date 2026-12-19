@@ -91,9 +91,10 @@ Check ((Step-SpriteMachine $d).dim) 'exhausted is dimmed'
 
 # --- player: the machine driving a picture ---
 $pl = New-Object Sprite.Player
-$pl.Img = New-Object System.Windows.Controls.Image
+$pl.Img = New-Object System.Windows.Shapes.Rectangle
+$pl.Brush = New-Object System.Windows.Media.ImageBrush
 $pl.Flip = New-Object System.Windows.Media.ScaleTransform 1, 1
-$pl.Frames = Get-SpriteFrames $chars[0].id
+$pl.Boxes = (Get-SpriteSheet $chars[0].id).boxes
 $pl.X = 100; $pl.Target = 0
 $ms = $pl.Tick(200)
 Check ($pl.Walking -and $pl.M.Loop -eq 'walk' -and $pl.Flip.ScaleX -eq -1 -and $ms -eq 95) 'walks to a target on the left, mirrored'
@@ -103,9 +104,17 @@ $pl.BaseLoop = 'work'; [void]$pl.Tick(200)
 Check ($pl.M.Name -eq 'work') 'the mood loop follows BaseLoop'
 [void]$pl.M.StartShot('wave'); $pl.Target = 150; [void]$pl.Tick(200)
 Check (-not $pl.Walking -and $pl.M.Name -eq 'wave') 'does not walk in the middle of a shot'
-$pl.Still = $true
+# One idle loop: a tick per pose, not per frame, and no time lost.
+$pl.Target = [double]::NaN; $pl.BaseLoop = 'idle'; $pl.M.ClearShot()
+do { [void]$pl.Tick(200) } until ($pl.M.Frame -eq 7)      # the last frame of idle: the next tick starts a loop
+$b = $pl.Boxes; $runs = 1; foreach ($k in 1..7) { if ($b[$k] -ne $b[$k - 1]) { $runs++ } }
+$ticks = 0; $total = 0
+do { $total += $pl.Tick(200); $ticks++ } until ($pl.M.Frame -eq 7)
+Check ($ticks -eq $runs -and $total -eq 3370) "idle holds a pose in one tick ($ticks ticks for 8 frames, $total ms)"
+$pl.BaseLoop = 'work'; $pl.Still = $true
 Check ($pl.Tick(200) -eq 1000 -and -not $pl.Walking -and -not $pl.M.Shot) 'reduced motion: one still frame a second, no shot, no walk'
-Check ([object]::ReferenceEquals($pl.Img.Source, $pl.Frames[24])) 'and it is the first frame of what he is doing'
+Check ($pl.Brush.Viewbox -eq $pl.Boxes[24] -and $pl.Boxes[24].Y -eq 192 -and $pl.Boxes[24].Width -eq 64) 'and it is the first frame of what he is doing'
+Check ($pl.Boxes[1] -eq $pl.Boxes[2] -or $pl.Boxes[0] -eq $pl.Boxes[3]) 'frames drawn the same share one place in the atlas'
 Check ((Get-SpritePick $script:SpriteDef.idleActs 0.0) -eq 'walk' -and (Get-SpritePick $script:SpriteDef.idleActs 0.999) -eq 'jump') 'weighted pick covers both ends'
 
 if ($script:Fail) { "$script:Fail failed"; exit 1 }

@@ -59,14 +59,21 @@ function Read-SkinFile([string]$path) {
 }
 
 # All skins, by id: classic first, then the files (yours over the built in ones).
+# Read again only when a skin file is added, removed or edited: the widget asks every
+# refresh (to pick up edits live), and parsing them all took ~80 ms each time.
 function Get-Skins {
+    $files = @(foreach ($dir in (Get-SkinDirs)) {
+        try { (New-Object System.IO.DirectoryInfo $dir).GetFiles('*.txt') | Sort-Object Name } catch {}
+    })
+    $stamp = @($files | ForEach-Object { "$($_.FullName):$($_.LastWriteTimeUtc.Ticks):$($_.Length)" }) -join '|'
+    if ($script:SkinsAll -and $stamp -eq $script:SkinsStamp) { return $script:SkinsAll }
     $all = [ordered]@{ classic = $SkinDefault }
-    foreach ($dir in (Get-SkinDirs)) {
-        foreach ($f in @(Get-ChildItem $dir -File -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object Name)) {
-            $s = Read-SkinFile $f.FullName
-            if ($s) { $all[$s.id] = $s }
-        }
+    foreach ($f in $files) {
+        $s = Read-SkinFile $f.FullName
+        if ($s) { $all[$s.id] = $s }
     }
+    $script:SkinsStamp = $stamp
+    $script:SkinsAll   = $all
     return $all
 }
 
@@ -82,10 +89,11 @@ function New-SkinBrush([string]$hex) {
 # The skin from config.json; a file changed on disk counts too, so editing your own
 # skin shows at once.
 function Set-Skin([switch]$Force) {
+    if (-not $Force -and $script:Sp -and $script:Sp.id) { return }   # a sprite character wears no skin
     $id = ([string]$script:Cfg.skin).ToLower()
     $all = Get-Skins
     $s = $(if ($all.Contains($id)) { $all[$id] } else { $SkinDefault })
-    $key = ConvertTo-Json $s -Depth 6 -Compress
+    $key = "$id|$script:SkinsStamp"   # the same files and the same choice - the same skin
     if (-not $Force -and $key -eq $script:SkinKey) { return }
     $script:SkinKey = $key
     Show-Skin $s

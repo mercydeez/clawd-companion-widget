@@ -160,7 +160,7 @@ $mascotTimer.Interval = [TimeSpan]::FromMilliseconds(90)
 $mascotTimer.add_Tick({
     try {
         if ($script:Sp.id) { Step-Sprite } else { Step-Mascot }
-        Step-SpritePreviews
+        if ($script:SpritePreviews.Count) { Step-SpritePreviews }
     } catch {
         $mascotTimer.Stop()
         $script:Mz.broken = $true
@@ -170,16 +170,31 @@ $mascotTimer.add_Tick({
         } catch {}
     }
     # An animated theme takes the sky row's place (lib\scene.ps1).
-    if ($script:Scene.id) { Step-Scene; return }
+    if ($script:Scene.id) {
+        # Scenes were written for Clawd's 11 steps a second, and a step is costly: ~16 ms of
+        # script for Christmas, and snow over the whole window to redraw. A sprite character
+        # ticks at its own uneven pace, so its scene gets one step a second, with the scene's
+        # clock moved on as if none were missed: lights still twinkle in time, snow barely falls.
+        if ($script:Sp.id) {
+            $now = [datetime]::Now
+            if ($script:SceneAt) {
+                $gap = ($now - $script:SceneAt).TotalMilliseconds
+                if ($gap -lt 950) { return }
+                $script:Scene.tick += [math]::Min(20, [int]($gap / 90) - 1)
+            }
+            $script:SceneAt = $now
+        }
+        Step-Scene; return
+    }
     if ($UI.Sky.Visibility -ne 'Visible' -or $script:Sky.broken) { return }
     # The window is transparent, so WPF draws it on the CPU, and the sky is the widest
     # thing in it that changes. Measured: stepping it with every sprite frame doubles
-    # the widget's CPU. In calm weather once every two seconds is plenty; rain and snow keep the pace.
+    # the widget's CPU. In calm weather once every five seconds is plenty; rain and snow keep the pace.
     if ($script:Sp.id) {
         $k = $script:Sky.kind
         if (-not ($k -and ($k.rain -or $k.snow -or $k.storm))) {
             $now = [datetime]::Now
-            if ($script:SkyAt -and ($now - $script:SkyAt).TotalMilliseconds -lt 1950) { return }
+            if ($script:SkyAt -and ($now - $script:SkyAt).TotalMilliseconds -lt 4950) { return }
             $script:SkyAt = $now
         }
     }

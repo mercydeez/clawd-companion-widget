@@ -4,7 +4,8 @@
 
 - CPU profiled, and the tool to repeat it (`tools/cpu-profile.ps1`).
 - Sprite animation engine, ten characters, character selector, dev preview tool.
-- Sky stepped slowly for sprite characters. Fullscreen pause.
+- CPU to target for a sprite character at rest: 2.4% of one core idle, 0.5 to 1.0% hidden.
+- Sky and scenes stepped slowly for sprite characters. Fullscreen and lock-screen pause.
 - Weather lookup by IP made opt-in.
 - Upstream extras switched off in the local `config.json` (chat, reminders, tasks, actions,
   lists, PC tips, account line). The code is untouched; set the `show*` keys to `true` to
@@ -14,8 +15,8 @@
 
 1. **Visual overhaul.** The spec and acceptance criteria are in [DESIGN.md](DESIGN.md). Includes
    the heatmap states, token labels and badge fixes from the audit.
-2. **CPU to target.** 3% visible, 1% hidden. Try a lower idle frame rate, then a separate
-   small window for the character.
+2. **CPU, the rest.** The working state (5.3%), the Settings window while open, smooth
+   snow at low cost (the scenes would need their per-step script compiled).
 3. **Companion depth.** Dialogue from local templates (no AI calls), a name for the
    character, eyes that follow the mouse.
 4. **Forecast.** "Full in N minutes at this pace" from `usage-history.json`, threshold
@@ -42,9 +43,11 @@ backend, any telemetry.
 | Character selector lists all characters, marks the selected one | window capture of Settings | Seen. Clicking a card was not exercised |
 | Every animation of a character | `tools/anim-preview.ps1 -Shot` | Seen for Cosmo only |
 | Dev preview window | launch | Opens without errors. Controls not exercised |
-| CPU | `tools/cpu-profile.ps1` | Measured, over target, see [AUDIT.md](AUDIT.md) |
+| CPU | `tools/cpu-profile.ps1` | Measured: idle and hidden on target, see [AUDIT.md](AUDIT.md) |
 | Live widget starts with the new config | started via `start-widget.vbs` | Running, no error log. Not looked at on screen |
 | Selection persists across a restart | pick in Settings, restart | Not verified by click. The key loads from `config.json` at start |
-| Fullscreen pause | run something fullscreen | Not verified |
+| Fullscreen pause | lock screen in front | Seen: animation stops, 1.1 to 1.6% of a core. A fullscreen app was not tried |
+| Widget survives lock and unlock | 85 min locked, then unlocked | Survived once. An earlier instance had stopped with no error log; cause unknown |
+| Christmas scene draws with a sprite | window capture | Seen |
 | Other smoke cases (update, rollback, locked, tasks) | `tools/smoke.ps1` | Not run |
 | Languages other than English | | Character strings fall back to English |

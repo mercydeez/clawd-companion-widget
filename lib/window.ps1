@@ -24,6 +24,19 @@ foreach ($n in @('BtnSettings','BtnToggle','BtnHide','BtnExit','PctText','PctSig
 }
 
 $win.Opacity = [double]$script:Cfg.opacity
+# A transparent window drawn on the video card is read back from it on every frame.
+# For a window this small, drawing on the CPU is cheaper (measured: tools\cpu-profile.ps1).
+# Config `softwareRender`; checked every refresh.
+# An animated scene (snow over the whole window) is the other way round, so it keeps the card.
+function Sync-RenderMode {
+    try {
+        $src = [System.Windows.Interop.HwndSource]::FromVisual($win)
+        if (-not $src) { return }
+        $want = $(if ($script:Cfg.softwareRender -and -not $script:Scene.id) { 'SoftwareOnly' } else { 'Default' })
+        if ("$($src.CompositionTarget.RenderMode)" -ne $want) { $src.CompositionTarget.RenderMode = $want }
+    } catch {}
+}
+$win.add_SourceInitialized({ Sync-RenderMode })
 $win.Topmost = [bool]$script:Cfg.topmost
 $BarWidth    = 238.0
 

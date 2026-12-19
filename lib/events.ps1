@@ -94,6 +94,8 @@ $UI.BtnExit.add_MouseLeftButtonDown({
 $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds([double]$script:Cfg.refreshSeconds)
 $timer.add_Tick({
+    # Hidden in the tray: only the tray icon is left to keep fresh - every third tick will do.
+    if (-not $win.IsVisible) { $script:HiddenTick = ([int]$script:HiddenTick + 1) % 3; if ($script:HiddenTick) { return } }
     try { Update-Widget } catch {
         $UI.LineStamp.Text = T 'error'
         try {
@@ -103,6 +105,8 @@ $timer.add_Tick({
     }
 })
 $timer.Start()
+# Back from the tray: do not wait for the next tick with numbers up to half a minute old.
+$win.add_IsVisibleChanged({ if ($win.IsVisible -and $win.IsLoaded) { try { Update-Widget } catch {} } })
 
 # The /usage reply arrives in a couple of seconds - after start and a manual refresh
 # pick it up before the full tick.

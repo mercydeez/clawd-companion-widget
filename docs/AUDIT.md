@@ -36,12 +36,12 @@ completed" event. The supported route is Claude Code hooks, which means editing
 
 ## Weak parts
 
-1. **CPU.** See below. Better than it was, still over target.
+1. **CPU.** Was the worst problem. See below: targets met for a sprite character at rest.
 2. **Token block labels.** "tokens" lumps input, cache writes and output, and the jokes use
    that sum. Two badges (1M Day, 10M Day) reward burning tokens. Not fixed in this pass.
 3. **Heatmap** cannot tell "no data" from "zero usage". Not fixed in this pass.
 4. **Flat hierarchy.** Nine near-equal text rows, no forecast. Not fixed in this pass.
-5. **RAM.** 270 to 350 MB working set. PowerShell + WPF cannot be made small without a rewrite.
+5. **RAM.** 230 to 245 MB working set. PowerShell + WPF cannot be made small without a rewrite.
 
 Fixed in this pass: the email on the main card (`showAccount` off in the local config) and the
 weather lookup that sent the IP address to a third party by default.
@@ -49,43 +49,56 @@ weather lookup that sent the IP address to a third party by default.
 ## CPU
 
 Measured with `tools/cpu-profile.ps1`: a sandboxed copy of the widget per case, extras off,
-`ember` theme, mood pinned so the result does not depend on what the real sessions are doing.
-Figures are percent of **one** core, averaged over 25 to 40 s. Run-to-run noise is about
-two points, so ranges are given where a case was run more than once.
+`ember` theme unless said, mood pinned so the result does not depend on what the real sessions
+are doing. Percent of **one** core over 60 s. Run-to-run noise is about one point (the `/usage`
+probe and other background work land in some samples and not others).
 
-| Case | % of one core |
-|---|---|
-| Live widget before any change, extras on (33 min average) | 29 (5 to 10 s samples: 30 to 91) |
-| No mascot, no sky (the floor) | 0.9 to 1.4 |
-| Classic Clawd, idle | 10.2 to 13.3 |
-| Classic Clawd, working | 12.4 |
-| Sprite character, idle | 5.4 to 7.3 (last run 5.7) |
-| Sprite character, working | 5.7 to 6.1 |
-| Sprite character, asleep | 5.2 to 6.6 |
-| Sprite character, animation off | 2.6 |
-| Window hidden | 1.2 to 2.1 |
-| Settings open (eleven animated cards) | 10 to 12 |
+| Case | Before | Now |
+|---|---|---|
+| Live widget as first found, extras on (33 min average) | 29, with spikes of 30 to 91 | |
+| Classic Clawd, idle | 10 to 20 | 14.6 |
+| Sprite character, idle | | 2.4 to 2.6 |
+| Sprite character, asleep | | 3.2 |
+| Sprite character, working | | 5.3 |
+| Sprite character, animation off | | 3.5 (noise: it does less than idle) |
+| Sprite character, Christmas theme, idle | 11 to 13 | 3.2 |
+| No mascot, no sky (the floor) | 0.8 to 1.9 | 1.4 |
+| Window hidden | 1.2 to 2.1 | 0.5 to 1.0 |
+| Screen locked or fullscreen app in front | | 1.1 to 1.6 (measured before the last fixes) |
+| Live widget through 85 minutes of locked screen | | 1.2 |
 
-**Targets were 3% visible and idle, 1% hidden. Neither is met.** A sprite character costs
-about half of what the classic mascot does, and `animation: off` gets under 3%.
+**Targets: 3% visible and idle, 1% hidden.** Met for idle and hidden. Asleep is at the line.
+Working is above it at 5.3%; that state lasts only while a session is busy. Memory is 230 to
+245 MB, down from 290 to 350.
 
-What was learned:
+What the cost was, in the order it was found:
 
-- The mascot loop is the cost. The sky alone is negligible, but stepped on every mascot frame
-  it doubled the total, so for sprite characters it now steps once every two seconds in calm
-  weather (rain and snow keep the frame pace).
-- Timing inside the script showed only about 4% of a core spent in PowerShell for a sprite.
-  Moving the frame loop into compiled C# (`Sprite.Player`) did not lower the total measurably.
-  The remainder is therefore WPF presenting the transparent window for each changed frame.
-- Removing the window's drop shadow changed nothing. An opaque-window experiment gave
-  inconsistent numbers and a black capture, so it was dropped.
-- Identical consecutive frames now share one bitmap, so WPF redraws nothing for them.
+1. **The window's drop shadow.** An effect on the root element makes WPF redraw the whole
+   window for any change inside it, so every sprite frame redrew everything: 5 to 7 ms of
+   render-thread CPU per frame. The shadow was also clipped by the window's own edge and
+   drew nothing visible. Removed. This was the largest single cost.
+2. **The refresh.** Every 10 s it re-read and re-parsed every skin file (about 80 ms) and
+   every session file (30 to 80 ms). Both are now parsed only when a file changes.
+3. **Frame rate.** Idle, sleep and work loops are slower, a pose held over several frames
+   is one tick, the calm sky steps every 5 s.
+4. **Where it is drawn.** Without the shadow, drawing this small transparent window on the
+   CPU is cheaper than on the video card, which has to be read back every frame, and takes
+   about 90 MB less memory (`softwareRender`, on by default). Themes with an animated scene
+   are the opposite, so they stay on the video card.
+5. **Animated scenes.** A Christmas scene step is about 16 ms of script plus a full-window
+   redraw. With a sprite character a scene now gets one step a second.
+6. **Hidden.** In the tray the refresh runs every 30 s.
 
-Options not tried: a lower frame rate for idle, and a separate small window for the character
-so only that surface is re-presented.
+Tried and dropped: an opaque window (no gain), compiling the frame loop (no gain by itself,
+kept because it is simpler), one atlas texture instead of a bitmap per frame (no gain, kept).
 
-Not measured: the live widget over a long period after the change, and the fullscreen pause
-(the code is in, nothing fullscreen was run against it).
+Trade-offs made: with a sprite character, snow in the Christmas theme barely falls, and other
+animated scenes move in one-second steps. The classic Clawd is unchanged and still costs
+about 15% of a core; its drawing code was not touched beyond the shadow.
+
+Not measured: the Settings window after these changes (it was 10 to 12% while open, and
+still has its own shadow), animated themes other than Christmas, and the live widget over
+a long visible period.
 
 ## The artwork
 

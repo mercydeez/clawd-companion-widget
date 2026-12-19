@@ -12,6 +12,7 @@ $SpriteDir = Join-Path $script:Root 'characters'
 $script:SpriteDef   = $null
 $script:SpriteAnims = @{}    # name -> @{ frames = int[]; ms = int[]; priority; dim }
 $script:SpriteAtlas = @{}    # character id -> frames (ImageSource[])
+$script:SpriteSheet = @{}   # id -> @{ atlas; boxes }
 try {
     $script:SpriteDef = [System.IO.File]::ReadAllText((Join-Path $SpriteDir 'characters.json'), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
     foreach ($p in $script:SpriteDef.animations.PSObject.Properties) {
@@ -30,6 +31,15 @@ function Get-SpriteCharacters {
 
 # The 64 frames of a character, cut from its atlas once and frozen: showing a
 # frame afterwards is a single Source assignment.
+# The whole atlas and where each frame is in it: @{ atlas; boxes }. What the widget's
+# character draws from - one texture that stays on the video card, and a frame is a
+# move of the brush's window over it. (Giving an Image a new bitmap per frame makes
+# WPF build a texture per frame: measured, several ms of CPU each.)
+function Get-SpriteSheet([string]$id) {
+    [void](Get-SpriteFrames $id)
+    return $script:SpriteSheet[$id]
+}
+
 function Get-SpriteFrames([string]$id) {
     if ($script:SpriteAtlas.ContainsKey($id)) { return ,$script:SpriteAtlas[$id] }
     $bi = New-Object System.Windows.Media.Imaging.BitmapImage
@@ -41,7 +51,8 @@ function Get-SpriteFrames([string]$id) {
     $size = [int]$script:SpriteDef.frame
     $cols = [int]$script:SpriteDef.columns
     $frames = New-Object 'System.Windows.Media.ImageSource[]' ([int]($bi.PixelWidth / $size) * [int]($bi.PixelHeight / $size))
-    $seen = @{}
+    $seen = @{}; $first = @{}
+    $boxes = New-Object 'System.Windows.Rect[]' $frames.Count
     for ($i = 0; $i -lt $frames.Count; $i++) {
         $rect = New-Object System.Windows.Int32Rect (($i % $cols) * $size), ([math]::Floor($i / $cols) * $size), $size, $size
         $f = New-Object System.Windows.Media.Imaging.CroppedBitmap $bi, $rect
@@ -51,9 +62,14 @@ function Get-SpriteFrames([string]$id) {
         $px = New-Object byte[] ($size * $size * 4)
         $f.CopyPixels($px, $size * 4, 0)
         $key = [Convert]::ToBase64String($px)
-        if (-not $seen.ContainsKey($key)) { $seen[$key] = $f }
+        if (-not $seen.ContainsKey($key)) { $seen[$key] = $f; $first[$key] = $rect }
         $frames[$i] = $seen[$key]
+        $r = $first[$key]
+        # A brush counts in the picture's own units, which are pixels only at 96 DPI.
+        $u = $bi.Width / $bi.PixelWidth
+        $boxes[$i] = New-Object System.Windows.Rect ($r.X * $u), ($r.Y * $u), ($r.Width * $u), ($r.Height * $u)
     }
+    $script:SpriteSheet[$id] = @{ atlas = $bi; boxes = $boxes }
     $script:SpriteAtlas[$id] = $frames
     return ,$frames
 }
@@ -98,6 +114,14 @@ namespace Sprite {
             Shot = name; i = -1;
             return true;
         }
+        // Moves past the following frames of the current animation that are drawn like the
+        // current one (never past its end) and returns how long they would have stayed.
+        public int SkipSame(System.Windows.Rect[] boxes) {
+            Anim a = Anims[Name];
+            int more = 0;
+            while (i + 1 < a.Frames.Length && boxes[a.Frames[i + 1]] == boxes[a.Frames[i]]) { i++; more += a.Ms[i]; }
+            return more;
+        }
         public void ClearShot() { if (Shot != null) { Shot = null; i = -1; } }
         public void Step() {
             string name = Shot ?? Loop;
@@ -113,9 +137,10 @@ namespace Sprite {
 
     public class Player {
         public Machine M = new Machine();
-        public Image Img;
+        public System.Windows.FrameworkElement Img;   // filled with Brush
+        public ImageBrush Brush;
+        public System.Windows.Rect[] Boxes;
         public ScaleTransform Flip;
-        public ImageSource[] Frames;
         public string BaseLoop = "idle";  // what the mood asks for; "walk" replaces it on the way to Target
         public bool Still;                // reduced motion: the first frame of BaseLoop, once a second
         public double X = -1;             // left edge of the character's slot, widget units
@@ -150,8 +175,11 @@ namespace Sprite {
             } else {
                 M.Step();
                 frame = M.Frame; ms = M.Ms; dim = M.Dim;
+                // Frames drawn the same are one pose: wait them out in one tick.
+                // Not while walking: each tick is also a step across the widget.
+                if (!Walking && Boxes != null) ms += M.SkipSame(Boxes);
             }
-            if (frame != shown && Frames != null) { if (!ReferenceEquals(Img.Source, Frames[frame])) Img.Source = Frames[frame]; shown = frame; }
+            if (frame != shown && Boxes != null) { if (Brush.Viewbox != Boxes[frame]) Brush.Viewbox = Boxes[frame]; shown = frame; }
             double op = dim ? 0.5 : 1.0;
             if (Img.Opacity != op) Img.Opacity = op;
             double sx = (Walking && Dir < 0) ? -1 : 1;

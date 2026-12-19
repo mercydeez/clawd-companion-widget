@@ -45,7 +45,12 @@ $script:Sp = @{
 }
 $script:SpritePreviews = @()   # the cards of the Settings window: @{ img; frames; fsm; due }
 
-$SpriteImg = New-Object System.Windows.Controls.Image
+# A rectangle painted with a window onto the character's atlas (see Get-SpriteSheet).
+$SpriteImg = New-Object System.Windows.Shapes.Rectangle
+$SpriteBrush = New-Object System.Windows.Media.ImageBrush
+$SpriteBrush.ViewboxUnits = 'Absolute'
+$SpriteBrush.Stretch = 'Fill'
+$SpriteImg.Fill = $SpriteBrush
 [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($SpriteImg, 'NearestNeighbor')
 $SpriteImg.Visibility = 'Collapsed'
 $SpriteImg.Cursor     = [System.Windows.Input.Cursors]::Hand
@@ -58,6 +63,7 @@ $SpriteImg.ContextMenu = $UI.Mascot.ContextMenu
 # what the mood is, a few times a second.
 $SpritePlayer = New-Object Sprite.Player
 $SpritePlayer.Img  = $SpriteImg
+$SpritePlayer.Brush = $SpriteBrush
 $SpritePlayer.Flip = $SpriteImg.RenderTransform
 
 # A click - a wave (or something rarer) and a heart; a double click - a jump.
@@ -131,7 +137,9 @@ function Update-Sprite {
         $sp.id = $id
         $script:Mz.key = $null
         if ($id) {
-            $SpritePlayer.Frames = Get-SpriteFrames $id
+            $sheet = Get-SpriteSheet $id
+            $SpriteBrush.ImageSource = $sheet.atlas
+            $SpritePlayer.Boxes = $sheet.boxes
             $SpritePlayer.Reset()
             $SpritePlayer.X      = $script:Mz.x
             $SpritePlayer.Target = [double]::NaN

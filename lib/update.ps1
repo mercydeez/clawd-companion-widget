@@ -325,6 +325,7 @@ function Update-Widget {
     Update-History
     Update-Tokens
     Update-Sprite
+    Sync-RenderMode
 
     $hasUpdate = Test-UpdateAvailable
     # Recreate the tooltip only when its content changes: replacing ToolTip every tick

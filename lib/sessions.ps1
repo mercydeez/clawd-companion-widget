@@ -6,15 +6,29 @@
 
 $SessionsDir = [System.IO.Path]::Combine((Get-ClaudeConfigDir), 'sessions')
 
+$script:SessFiles = @{}   # path -> @{ stamp; j }
+
 function Get-Sessions {
     $own = @()
     foreach ($p in @($script:UsageProc, $script:AuthProc)) { if ($p) { $own += $p.Id } }
     if ($script:ChatProc) { $own += $script:ChatProc.proc.Id }
     $list = @()
-    foreach ($f in @(Get-ChildItem $SessionsDir -Filter *.json -ErrorAction SilentlyContinue)) {
-        try { $j = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } catch { continue }
+    $files = @(); try { $files = (New-Object System.IO.DirectoryInfo $SessionsDir).GetFiles('*.json') } catch {}
+    $seen = @{}
+    foreach ($f in $files) {
+        # A file is parsed again only when it changes: Claude Code leaves the files of
+        # ended sessions behind, and parsing them all every refresh was most of its cost.
+        $stamp = "$($f.LastWriteTimeUtc.Ticks):$($f.Length)"
+        $seen[$f.FullName] = $true
+        $c = $script:SessFiles[$f.FullName]
+        if (-not $c -or $c.stamp -ne $stamp) {
+            try { $c = @{ stamp = $stamp; j = ([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json) } } catch { continue }
+            $script:SessFiles[$f.FullName] = $c
+        }
+        $j = $c.j
         if (-not $j.pid -or $own -contains $j.pid) { continue }
-        $proc = Get-Process -Id $j.pid -ErrorAction SilentlyContinue
+        $proc = $null
+        try { $proc = [System.Diagnostics.Process]::GetProcessById([int]$j.pid) } catch {}
         if (-not $proc) { continue }
         try {
             if ($j.procStart -and
@@ -28,6 +42,7 @@ function Get-Sessions {
                     kind = [string]$j.kind; sessionId = [string]$j.sessionId; pid = [int]$j.pid
                     started = $proc.StartTime }
     }
+    foreach ($k in @($script:SessFiles.Keys)) { if (-not $seen[$k]) { $script:SessFiles.Remove($k) } }
     return ,$list
 }
 
