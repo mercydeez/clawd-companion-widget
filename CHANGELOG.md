@@ -9,6 +9,7 @@
 - Make the weather location lookup by IP address opt-in (`weatherByIp`, off by default).
 - Add `tools/cpu-profile.ps1` (time and CPU cycles per case: at low load the CPU clocks down, so "% of one core" understates a cut), `tools/sprite-test.ps1` and `tools/anim-preview.ps1`.
 - Add `docs/AUDIT.md`, `DESIGN.md`, `ENGINES.md`, `ROADMAP.md`, `PRIVACY.md`.
+- Publish as `mercydeez/clawd-companion-widget`: the update check and the changelog link point there, so an update never swaps this fork for the original. README with a companion GIF; `tools/record-gif.ps1` loads the same modules as the widget, holds each frame as long as the widget does and has a `companion` scenario; `tools/compose-gif.py` needs only Pillow.
 
 ## 1.20.3
 

@@ -7,7 +7,10 @@
     .\tools\record-gif.ps1 -Scenario sleep -Out $env:TEMP\gif\sleep
     python tools/compose-gif.py $env:TEMP\gif\sleep docs/sleep.gif
 
-  Scenarios: tour, sleep, limit, reset, hearts, weather, clicks.
+  Scenarios: tour, sleep, limit, reset, hearts, weather, clicks, companion.
+  Pass -Root a copy of the repo: modules write their state files next to themselves.
+  companion reads tokens.json from there (make a fake one, never your real one).
+  Keep fullscreen windows out of the front: a sprite pauses for them and the recording waits.
 #>
 param([Parameter(Mandatory)][string]$Scenario, [Parameter(Mandatory)][string]$Out,
       [string]$Root)
@@ -27,18 +30,21 @@ $script:Root       = $Root
 $script:ConfigPath = Join-Path $Out 'config.json'
 New-Item -ItemType Directory -Force $Out | Out-Null
 Get-ChildItem $Out -Filter 'f*.png' | Remove-Item
-@{
+$cfg = @{
     language = 'en'; scale = 1.0; showAccount = $false; showStats = $false; expanded = $false
     showSessions = $true; showStatus = $true; topmost = $true; left = 40; top = 40
-} | ConvertTo-Json | Out-File $script:ConfigPath -Encoding utf8
-
-foreach ($m in @(
-    'config', 'i18n', 'usage', 'version', 'account', 'sessions', 'status', 'format', 'window',
-    'mascot', 'hearts', 'mascot-step', 'weather', 'sky', 'mascot-menu', 'tray',
-    'update', 'tray-menu', 'events'
-  )) {
-    . (Join-Path $script:Root "lib\$m.ps1")
+    theme = 'classic'; showTokens = $false; showAdvisor = $false; showChat = $false
 }
+if ($Scenario -eq 'companion') { $cfg.theme = 'ember'; $cfg.character = 'mochi'; $cfg.showTokens = $true }
+$cfg | ConvertTo-Json | Out-File $script:ConfigPath -Encoding utf8
+
+# The same modules, in the same order, as widget.ps1.
+$wsrc = Get-Content (Join-Path $script:Root 'widget.ps1') -Raw
+$WidgetVersion = [regex]::Match($wsrc, "WidgetVersion = '([^']+)'").Groups[1].Value
+$mods = [regex]::Matches([regex]::Match($wsrc, '(?s)foreach \(\$m in @\((.*?)\)\)').Groups[1].Value, "'([\w-]+)'") | ForEach-Object { $_.Groups[1].Value }
+foreach ($m in $mods) { . (Join-Path $script:Root "lib\$m.ps1") }
+# tokens.py would overwrite the fake tokens.json with this computer's real stats.
+$script:TokPython = 'none'; $script:TokTry = [datetime]::MaxValue
 
 # Fake data instead of probes.
 function Start-UsageProbe { }
@@ -121,6 +127,21 @@ switch ($Scenario) {
             @(11,  { })
         )
     }
+    'companion' {
+        $crop = $false
+        function Pick([string]$id) { $script:Cfg.character = $id }
+        $steps = @(
+            @(0,    { Set-Sky 'day' 1; Set-Usage 34; $script:FakeSessions = @((S 'api'), (S 'web')) }),
+            @(2.5,  { $script:FakeSessions = @((S 'api' 'busy'), (S 'web')) }),
+            @(4,    { Set-Usage 37 }), @(5.5, { Set-Usage 41 }),
+            @(7,    { $script:FakeSessions = @((S 'api'), (S 'web' 'wait' 'permission')) }),
+            @(10,   { $script:FakeSessions = @((S 'api'), (S 'web')); Pick 'ace' }),
+            @(11.5, { Pick 'byte' }), @(13, { Pick 'cosmo' }), @(14.5, { Pick 'glitch' }),
+            @(16,   { Pick 'luna' }), @(17.5, { Pick 'professor' }), @(19, { Pick 'zen' }),
+            @(20.5, { Pick 'ember' }),
+            @(22,   { })
+        )
+    }
     default { throw "unknown scenario $Scenario" }
 }
 
@@ -131,10 +152,12 @@ Update-Texts
 
 $k     = 2.0
 $sw    = [Diagnostics.Stopwatch]::StartNew()
-$state = @{ i = 0; n = 0 }
+$state = @{ i = 0; n = 0; t = 0.0 }
 $frames = New-Object System.Collections.Generic.List[object]
-# Capture right after every mascot step: one frame per animation step, so the
-# GIF plays at the native 90 ms pace even if rendering slows the wall clock.
+$ms     = New-Object System.Collections.Generic.List[int]
+# Capture right after every mascot step: one frame per animation step, held for the
+# timer's next interval, so the GIF plays at the native pace (90 ms for Clawd, a sprite
+# frame's own length) even if rendering slows the wall clock.
 $mascotTimer.add_Tick({
     if ($state.done) { return }
     # Warm-up: wait for the status line so the first frames aren't "loading...".
@@ -142,7 +165,7 @@ $mascotTimer.add_Tick({
         if (-not $script:Status -and $sw.Elapsed.TotalSeconds -lt 8) { return }
         $state.ready = $true
     }
-    $t = $state.n * 0.09
+    $t = $state.t
     $changed = $false
     while ($state.i -lt $steps.Count -and $steps[$state.i][0] -le $t) {
         & $steps[$state.i][1]
@@ -157,7 +180,7 @@ $mascotTimer.add_Tick({
             $p  = $UI.LineReset.TranslatePoint((New-Object System.Windows.Point 0, $UI.LineReset.ActualHeight), $win)
             $cy = [int][math]::Ceiling(($p.Y + 9) * $k)
         }
-        @{ fps = 1 / 0.09; cropH = $cy } | ConvertTo-Json | Out-File (Join-Path $Out 'meta.json') -Encoding ascii
+        @{ ms = $ms.ToArray(); cropH = $cy } | ConvertTo-Json | Out-File (Join-Path $Out 'meta.json') -Encoding ascii
         for ($j = 0; $j -lt $frames.Count; $j++) {
             $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
             $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($frames[$j]))
@@ -172,6 +195,9 @@ $mascotTimer.add_Tick({
     $rtb.Render($win)
     $rtb.Freeze()
     $frames.Add($rtb)
+    $d = [int]$mascotTimer.Interval.TotalMilliseconds
+    $ms.Add($d)
+    $state.t += $d / 1000
     $state.n++
 })
 [System.Windows.Threading.Dispatcher]::Run()

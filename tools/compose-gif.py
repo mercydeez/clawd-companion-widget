@@ -1,9 +1,9 @@
 """Composite frames from record-gif.ps1 onto a solid background and encode a GIF.
 
 usage: python tools/compose-gif.py <frames dir> <out.gif>
-Needs Pillow and ffmpeg on PATH. The GIF plays at the mascot's 90 ms step.
+Needs Pillow. Each frame is held as long as the widget held it (meta.json "ms").
 """
-import glob, json, os, subprocess, sys, tempfile
+import glob, json, os, sys
 from PIL import Image
 
 BG = (13, 17, 23, 255)   # GitHub dark
@@ -12,20 +12,23 @@ PAD, DOWN = 24, 1.5      # padding in source pixels; frames are rendered at 2x
 src, out = sys.argv[1], sys.argv[2]
 meta = json.load(open(os.path.join(src, 'meta.json'), encoding='utf-8-sig'))
 frames = [Image.open(f).convert('RGBA') for f in sorted(glob.glob(os.path.join(src, 'f*.png')))]
+ms = meta.get('ms') or [90] * len(frames)
 if meta.get('cropH'):
     frames = [f.crop((0, 0, f.width, meta['cropH'])) for f in frames]
 # The window can grow while it loads - pad every frame to the largest one.
 W = max(f.width for f in frames)
 H = max(f.height for f in frames)
-with tempfile.TemporaryDirectory() as tmp:
-    for i, f in enumerate(frames):
-        canvas = Image.new('RGBA', (W + 2 * PAD, H + 2 * PAD), BG)
-        canvas.alpha_composite(f, (PAD, PAD))
-        canvas = canvas.resize((round(canvas.width / DOWN), round(canvas.height / DOWN)), Image.LANCZOS)
-        canvas.convert('RGB').save(os.path.join(tmp, f'{i:04d}.png'))
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-framerate', str(1 / 0.09),
-                    '-i', os.path.join(tmp, '%04d.png'), '-filter_complex',
-                    'split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];'
-                    '[b][p]paletteuse=dither=none:diff_mode=rectangle',
-                    '-loop', '0', out], check=True)
-print(out, len(frames), 'frames', os.path.getsize(out) // 1024, 'KB')
+rgb = []
+for f in frames:
+    canvas = Image.new('RGBA', (W + 2 * PAD, H + 2 * PAD), BG)
+    canvas.alpha_composite(f, (PAD, PAD))
+    rgb.append(canvas.resize((round(canvas.width / DOWN), round(canvas.height / DOWN)), Image.LANCZOS).convert('RGB'))
+# One palette for all frames (no flicker between them), taken from a strip of every 4th.
+strip = Image.new('RGB', (rgb[0].width, rgb[0].height * len(rgb[::4])))
+for i, f in enumerate(rgb[::4]):
+    strip.paste(f, (0, i * f.height))
+pal = strip.quantize(colors=128, method=Image.Quantize.MEDIANCUT)
+pframes = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in rgb]
+pframes[0].save(out, save_all=True, append_images=pframes[1:], duration=[int(d) for d in ms[:len(pframes)]],
+                loop=0, optimize=True, disposal=1)
+print(out, len(frames), 'frames', round(sum(ms) / 1000, 1), 's', os.path.getsize(out) // 1024, 'KB')

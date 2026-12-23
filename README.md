@@ -1,19 +1,37 @@
-# clawd-usage-winwidget
+# Clawd Companion Widget
 
-A tiny floating window + tray icon for Windows that shows how much of your Claude
-plan limits you've used — the same numbers as `/usage` in Claude Code, refreshed
-every minute. And a pixel Clawd who lives in it and reacts to what your sessions
-are doing.
+A Claude usage widget for the Windows desktop: how much of your Claude plan limits
+you've used (the same numbers as `/usage` in Claude Code, refreshed every minute),
+your own token stats, and a pixel companion who lives in the window and reacts to
+what your Claude Code sessions are doing.
 
-![A session starts working, finishes, then waits for you](docs/tour.gif)
+![Mochi works while a session runs, asks when one waits for you, then the other companions take a turn](docs/companion.gif)
 
-**English** · [Русский](README.ru.md) · [Español](README.es.md)
+Built on [clawd-usage-winwidget](https://github.com/Enhed/clawd-usage-winwidget) by
+Venger Sergey (MIT). This fork adds:
+
+- **Ten pixel companions.** Mochi, Ace, Byte, Cosmo, Zen, Glitch, Ember, Luna,
+  Professor and a pixel Clawd, next to the original glyph Clawd. Pick one in
+  Settings → Look → Character. They sleep, work, celebrate and ask for you from the
+  same session facts as Clawd. No AI calls: every move is a local animation.
+- **Your token stats.** A 30-day strip, streak, rank, badges and silly comparisons
+  ("≈ 44 Harry Potter series"), counted by `tokens.py` from Claude Code's local
+  transcripts. Nothing is sent anywhere and no tokens are spent. Needs Python 3
+  (`pythonw` on `PATH`); without it the block stays hidden.
+- **The ember theme**, warm dark colours to go with the companions.
+- **Low CPU.** About 2.5% of one core with a sprite companion, under 1% in Task
+  Manager on most laptops. The glyph Clawd costs more (8 to 11%). Measurements in
+  [docs/AUDIT.md](docs/AUDIT.md).
+
+Translations of the original README: [Русский](README.ru.md) · [Español](README.es.md).
+What's planned next: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - **Official numbers only.** Percentages come from `claude -p "/usage"` — the
   slash command runs headless, talks to Anthropic with your existing login and
   **does not call the model or spend tokens**.
 - **No dependencies.** Plain Windows PowerShell 5.1 + WPF, which ship with
-  Windows. No Node, no npm, no installer. You only need Claude Code itself.
+  Windows. No Node, no npm, no installer. You only need Claude Code itself
+  (and Python for the optional token stats).
 - **Clawd.** The crab from Claude Code's welcome screen, built from the same block
   glyphs and with the same animations. He sleeps when nothing runs, runs around
   when a session works, waves when a session is waiting for you, sweats near the
@@ -31,7 +49,7 @@ installed (`claude` on `PATH`). If Claude Code needs authentication, click **Sig
 in the widget to run `claude auth login`. The widget refreshes usage when the command ends.
 
 ```powershell
-git clone https://github.com/Enhed/clawd-usage-winwidget.git
+git clone https://github.com/mercydeez/clawd-companion-widget.git
 ```
 
 or download the ZIP and unpack it anywhere. Then double-click `start-widget.vbs`
@@ -419,7 +437,7 @@ a new conversation there and hides the phone conversation so far; on the phone
 | account | `claude auth status` | every 10 min |
 | latest version | `downloads.claude.ai/claude-code-releases/latest` (or `stable` if `autoUpdatesChannel` says so) — the same URL the official installer uses | hourly |
 | changelog | `raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md` | only when an update is available |
-| widget release | `api.github.com/repos/Enhed/clawd-usage-winwidget/releases/latest` | hourly |
+| widget release | `api.github.com/repos/mercydeez/clawd-companion-widget/releases/latest` | hourly |
 | status | `status.claude.com/api/v2/summary.json` | every 2 min |
 | weather | Open-Meteo / met.no, location via ipwho.is | every 15 min |
 
@@ -454,7 +472,7 @@ are picked up on the fly, no restart needed.
 | `remoteSessions` | sessions running on other machines: a list of URLs or file paths, see below |
 | `showHistory` | the 7-day chart and top projects in details (off by default) |
 | `showMascot` / `showSky` | Clawd and the sky behind him |
-| `theme` | `auto` (by season: `halloween` in September–October, `christmas` from November through January 14, `classic` otherwise), `classic`, `midnight`, `mocha`, `oled`, `forest`, `halloween`, `space`, `ocean`, `christmas`, `cyberpunk` (also in Settings) |
+| `theme` | `auto` (by season: `halloween` in September–October, `christmas` from November through January 14, `classic` otherwise), `ember`, `classic`, `midnight`, `mocha`, `oled`, `forest`, `halloween`, `space`, `ocean`, `christmas`, `cyberpunk` (also in Settings) |
 | `accent` | your own accent colour, `#RRGGBB`, over the theme's |
 | `skin` | Clawd's skin: a built in one or yours from `<clawdHome>\skins` (also in Settings) |
 | `weatherLat` / `weatherLon` | coordinates for weather; empty — by IP |
