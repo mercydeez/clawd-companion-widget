@@ -173,6 +173,8 @@ $mascotTimer.add_Tick({
         $changed = $true
     }
     if ($changed) { Update-Widget }
+    # The first data is not laid out until the next tick: no "loading..." first frame.
+    if ($state.n -eq 0 -and $changed) { return }
     if ($state.i -ge $steps.Count) {
         $state.done = $true
         $cy = $null
